@@ -26,6 +26,7 @@ export interface GeneratedShortcut {
   steps: ShortcutStep[];
   tips: string[];
   requiredApps: string[];
+  scriptableCode?: string;
   createdAt: number;
 }
 
@@ -37,7 +38,7 @@ interface ShortcutContextValue {
 }
 
 const ShortcutContext = createContext<ShortcutContextValue | null>(null);
-const STORAGE_KEY = "shortcut_history";
+const STORAGE_KEY = "shortcut_history_v2";
 
 export function ShortcutProvider({ children }: { children: ReactNode }) {
   const [history, setHistory] = useState<GeneratedShortcut[]>([]);

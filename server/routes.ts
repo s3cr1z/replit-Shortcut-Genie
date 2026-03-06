@@ -1,4 +1,4 @@
-import type { Express } from "express";
+import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "node:http";
 import OpenAI from "openai";
 
@@ -7,7 +7,10 @@ const openai = new OpenAI({
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
 });
 
-const SYSTEM_PROMPT = `You are an expert Apple Shortcuts automation engineer. When given a user request, generate a detailed, functional Apple Shortcuts workflow specification.
+const SYSTEM_PROMPT = `You are an expert Apple Shortcuts and Scriptable automation engineer for iOS. When given a user request, generate two things:
+
+1. A detailed Apple Shortcuts workflow specification
+2. A ready-to-run Scriptable (iOS JavaScript automation app) script that implements the same automation
 
 Return ONLY valid JSON with this exact structure:
 {
@@ -25,31 +28,42 @@ Return ONLY valid JSON with this exact structure:
     }
   ],
   "tips": ["Helpful tip 1", "Helpful tip 2"],
-  "requiredApps": ["App1", "App2"]
+  "requiredApps": ["App1", "App2"],
+  "scriptableCode": "// Complete Scriptable JavaScript code here — valid, runnable JS using Scriptable APIs"
 }
 
-Make steps specific and actionable. Include exactly the Shortcuts actions needed. Keep steps between 4-12.`;
+For the scriptableCode:
+- Write complete, runnable JavaScript for the Scriptable iOS app
+- Use only Scriptable built-in APIs: Request, Alert, FileManager, QuickLook, Script, Pasteboard, Photos, CallbackURL, Safari, Notification, etc.
+- Make it production-quality with error handling and user-facing messages
+- Use async/await throughout
+- Add descriptive comments at the top explaining what the script does
+- The code must be a valid single JSON string (escape quotes, newlines as \\n)
+
+Make steps specific and actionable. Keep steps between 4-12.`;
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  app.post("/api/generate-shortcut", async (req, res) => {
+  app.post("/api/generate-shortcut", async (req: Request, res: Response) => {
     try {
       const { prompt } = req.body;
       if (!prompt?.trim()) {
         return res.status(400).json({ error: "Prompt is required" });
       }
 
-      const response = await openai.chat.completions.create({
-        model: "gpt-5.1",
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o",
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: prompt },
+          { role: "user", content: prompt.trim() },
         ],
-        max_completion_tokens: 2048,
+        response_format: { type: "json_object" },
+        temperature: 0.7,
+        max_tokens: 4096,
       });
 
-      const content = response.choices[0]?.message?.content ?? "";
+      const content = completion.choices[0]?.message?.content ?? "";
 
-      let shortcutData;
+      let shortcutData: any;
       try {
         const jsonMatch = content.match(/\{[\s\S]*\}/);
         shortcutData = JSON.parse(jsonMatch ? jsonMatch[0] : content);
@@ -58,9 +72,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       res.json({ shortcut: shortcutData });
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error generating shortcut:", error);
-      res.status(500).json({ error: "Failed to generate shortcut" });
+      res.status(500).json({ error: error.message ?? "Failed to generate shortcut" });
     }
   });
 

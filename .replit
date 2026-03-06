@@ -69,3 +69,8 @@ task = "shell.exec"
 args = "npm run expo:dev"
 waitForPort = 8081
 ensurePreviewReachable = "/status"
+
+[userenv]
+
+[userenv.shared]
+GEMINI_API_KEY = "AIzaSyBN2ujoG7Lzdahp4jE7x_4beI4oM-_ahHk"
