@@ -22,6 +22,7 @@ import Animated, {
   FadeInDown,
 } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
+import * as Clipboard from "expo-clipboard";
 import { router } from "expo-router";
 import Colors from "@/constants/colors";
 import { apiRequest } from "@/lib/query-client";
@@ -86,7 +87,15 @@ function SuggestionPill({
 }
 
 function ShortcutCard({ shortcut, prompt }: { shortcut: GeneratedShortcut; prompt: string }) {
-  const categoryColor = C.accent;
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyScript = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const code = shortcut.scriptableCode ?? `// ${shortcut.name}\n// ${shortcut.description}\n\nconst alert = new Alert();\nalert.title = "${shortcut.name}";\nalert.addAction("OK");\nawait alert.present();\nScript.complete();`;
+    await Clipboard.setStringAsync(code);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 3000);
+  };
 
   return (
     <Animated.View entering={FadeInDown.springify().damping(18)} style={styles.card}>
@@ -156,16 +165,25 @@ function ShortcutCard({ shortcut, prompt }: { shortcut: GeneratedShortcut; promp
         </>
       )}
 
-      <Pressable
-        style={({ pressed }) => [styles.openBtn, pressed && { opacity: 0.7 }]}
-        onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          router.push({ pathname: "/shortcut/[id]", params: { id: shortcut.id, data: JSON.stringify(shortcut) } });
-        }}
-      >
-        <Ionicons name="arrow-forward-circle" size={16} color="#0A0A0B" />
-        <Text style={styles.openBtnText}>Open Full View</Text>
-      </Pressable>
+      <View style={styles.cardActions}>
+        <Pressable
+          style={({ pressed }) => [styles.installBtn, copied && styles.installBtnSuccess, pressed && { opacity: 0.8 }]}
+          onPress={handleCopyScript}
+        >
+          <Ionicons name={copied ? "checkmark-circle" : "copy-outline"} size={15} color="#0A0A0B" />
+          <Text style={styles.installBtnText}>{copied ? "Copied!" : "Copy Script"}</Text>
+        </Pressable>
+        <Pressable
+          style={({ pressed }) => [styles.openBtn, pressed && { opacity: 0.7 }]}
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.push({ pathname: "/shortcut/[id]", params: { id: shortcut.id, data: JSON.stringify(shortcut) } });
+          }}
+        >
+          <Ionicons name="arrow-forward-circle" size={16} color={C.accent} />
+          <Text style={styles.openBtnText}>Install Guide</Text>
+        </Pressable>
+      </View>
     </Animated.View>
   );
 }
@@ -591,20 +609,45 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: C.textSecondary,
   },
-  openBtn: {
+  cardActions: {
+    flexDirection: "row",
+    gap: 10,
+    margin: 16,
+    marginTop: 12,
+  },
+  installBtn: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: C.accent,
-    margin: 16,
-    marginTop: 12,
-    padding: 14,
+    padding: 13,
     borderRadius: 10,
-    gap: 8,
+    gap: 7,
+  },
+  installBtnSuccess: {
+    backgroundColor: C.success,
+  },
+  installBtnText: {
+    fontFamily: "Inter_600SemiBold",
+    fontSize: 13,
+    color: "#0A0A0B",
+  },
+  openBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: C.accentGlow,
+    borderWidth: 1,
+    borderColor: C.accent + "40",
+    padding: 13,
+    borderRadius: 10,
+    gap: 7,
+    paddingHorizontal: 16,
   },
   openBtnText: {
     fontFamily: "Inter_600SemiBold",
-    fontSize: 14,
-    color: "#0A0A0B",
+    fontSize: 13,
+    color: C.accent,
   },
 });
